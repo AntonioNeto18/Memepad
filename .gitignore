@@ -1,0 +1,15 @@
+# Dados locais de cada usuário
+audios/
+config.json
+config.json.tmp
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# PyInstaller
+build/
+dist/
+*.spec
