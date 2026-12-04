@@ -26,6 +26,7 @@ class SoundDialog(tk.Toplevel):
         self.sound = sound
         self.result = None
         self.new_file = None
+        self.new_files = []  # cadastro em lote: vários arquivos de uma vez
 
         self.title("Editar áudio" if sound else "Cadastrar áudio")
         self.transient(app.root)
@@ -41,7 +42,7 @@ class SoundDialog(tk.Toplevel):
         frm.columnconfigure(1, weight=1)
 
         ttk.Label(frm, text="Nome:").grid(row=0, column=0, sticky="w", pady=4)
-        name_entry = ttk.Entry(frm, textvariable=self.name_var, width=42)
+        self.name_entry = name_entry = ttk.Entry(frm, textvariable=self.name_var, width=42)
         name_entry.grid(row=0, column=1, columnspan=2, sticky="ew", pady=4)
 
         ttk.Label(frm, text="Arquivo:").grid(row=1, column=0, sticky="w", pady=4)
@@ -51,7 +52,8 @@ class SoundDialog(tk.Toplevel):
             row=1, column=2, padx=(6, 0), pady=4)
 
         ttk.Label(frm, text="Atalho:").grid(row=2, column=0, sticky="w", pady=4)
-        ttk.Entry(frm, textvariable=self.hotkey_var).grid(row=2, column=1, sticky="ew", pady=4)
+        self.hotkey_entry = ttk.Entry(frm, textvariable=self.hotkey_var)
+        self.hotkey_entry.grid(row=2, column=1, sticky="ew", pady=4)
         self.capture_btn = ttk.Button(frm, text="Capturar", command=self._capture)
         self.capture_btn.grid(row=2, column=2, padx=(6, 0), pady=4)
     
@@ -73,6 +75,8 @@ class SoundDialog(tk.Toplevel):
         name_entry.focus_set()
 
     def _file_path(self):
+        if self.new_files:
+            return Path(self.new_files[0])
         if self.new_file:
             return Path(self.new_file)
         if self.sound:
@@ -80,19 +84,60 @@ class SoundDialog(tk.Toplevel):
         return None
 
     def _browse(self):
-        path = filedialog.askopenfilename(
-            parent=self, title="Escolha um arquivo de áudio", filetypes=AUDIO_FILETYPES)
-        if not path:
+        if self.sound:
+            # Editando: troca o arquivo de um único áudio
+            path = filedialog.askopenfilename(
+                parent=self, title="Escolha um arquivo de áudio", filetypes=AUDIO_FILETYPES)
+            paths = [path] if path else []
+        else:
+            # Cadastrando: permite selecionar vários (Ctrl/Shift + clique)
+            paths = list(filedialog.askopenfilenames(
+                parent=self, title="Escolha um ou mais arquivos de áudio", filetypes=AUDIO_FILETYPES))
+        if not paths:
             return
-        try:
-            audio.check_file(path)
-        except Exception as exc:  # noqa: BLE001
-            messagebox.showerror("Arquivo inválido", f"Não consegui ler esse arquivo:\n{exc}", parent=self)
+
+        valid, invalid = [], []
+        for path in paths:
+            try:
+                audio.check_file(path)
+                valid.append(path)
+            except Exception as exc:  # noqa: BLE001
+                invalid.append(f"{Path(path).name}: {exc}")
+        if invalid:
+            msg = "Não consegui ler:\n" + "\n".join(invalid)
+            if valid:
+                msg += "\n\nEsses arquivos serão ignorados."
+            messagebox.showerror("Arquivo inválido", msg, parent=self)
+        if not valid:
             return
-        self.new_file = path
-        self.file_var.set(path)
-        if not self.name_var.get().strip():
-            self.name_var.set(Path(path).stem)
+
+        if len(valid) == 1:
+            self._set_batch_mode(False)
+            self.new_file = valid[0]
+            self.file_var.set(valid[0])
+            if not self.name_var.get().strip():
+                self.name_var.set(Path(valid[0]).stem)
+        else:
+            self.new_file = None
+            self.new_files = valid
+            self.file_var.set(f"{len(valid)} arquivos selecionados")
+            self._set_batch_mode(True)
+
+    def _set_batch_mode(self, on):
+        """Em lote cada áudio usa o nome do próprio arquivo e fica sem atalho."""
+        if on:
+            self.name_var.set("(nome de cada arquivo)")
+            self.hotkey_var.set("(sem atalho)")
+            state = "disabled"
+        else:
+            if self.new_files:  # saindo do modo lote: limpa os textos fixos
+                self.new_files = []
+                self.name_var.set("")
+                self.hotkey_var.set("")
+            state = "normal"
+        self.name_entry.config(state=state)
+        self.hotkey_entry.config(state=state)
+        self.capture_btn.config(state=state)
 
     def _capture(self):
         self.capture_btn.config(text="Pressione...", state="disabled")
@@ -126,6 +171,13 @@ class SoundDialog(tk.Toplevel):
         self.app.play_file(path, self.volume_var.get() / 100, self.name_var.get() or path.name)
 
     def _save(self):
+        if self.new_files:
+            self.result = {
+                "files": list(self.new_files),
+                "volume": self.volume_var.get() / 100,
+            }
+            self.destroy()
+            return
         path = self._file_path()
         if path is None:
             messagebox.showerror("Cadastrar áudio", "Escolha um arquivo de áudio.", parent=self)
@@ -473,10 +525,18 @@ class App:
         if not dlg.result:
             return
         r = dlg.result
+        if "files" in r:
+            sounds = self.config.add_sounds(r["files"], r["volume"])
+            self.refresh_list()
+            if sounds:
+                self.tree.selection_set(sounds[-1]["id"])
+                self.tree.see(sounds[-1]["id"])
+            self.set_status(f"{len(sounds)} áudio(s) cadastrado(s).")
+            return
         try:
             sound = self.config.add_sound(r["name"], r["new_src"], r["hotkey"], r["volume"])
         except OSError as exc:
-            messagebox.showerror("Erro", f"Não consegui copiar o arquivo:\n{exc}")
+            messagebox.showerror("Erro", f"Não consegui cadastrar o arquivo:\n{exc}")
             return
         self.refresh_list()
         self.tree.selection_set(sound["id"])

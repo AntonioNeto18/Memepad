@@ -90,6 +90,22 @@ class Config:
         self.save()
         return sound
 
+    def add_sounds(self, src_paths, volume):
+        """Cadastra vários arquivos de uma vez: nome = nome do arquivo, sem atalho."""
+        added = []
+        for src in src_paths:
+            sound = {
+                "id": uuid.uuid4().hex,
+                "name": Path(src).stem,
+                "file": self._absolute(src),
+                "hotkey": "",
+                "volume": volume,
+            }
+            self.sounds.append(sound)
+            added.append(sound)
+        self.save()
+        return added
+
     def update_sound(self, sound_id, name, hotkey, volume, new_src=None):
         sound = self.get_sound(sound_id)
         if sound is None:
