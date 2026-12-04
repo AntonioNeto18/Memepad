@@ -177,6 +177,7 @@ class App:
 
         root.protocol("WM_DELETE_WINDOW", self.on_close)
         self._poll_queue()
+        self._update_progress()
 
     # ---------------------------------------------------------------- UI
     def _build_ui(self):
@@ -244,8 +245,17 @@ class App:
         ttk.Entry(actions, textvariable=self.stop_var, width=12).pack(side="right", padx=4)
         ttk.Label(actions, text="Atalho p/ parar:").pack(side="right")
 
-        ttk.Label(root, textvariable=self.status_var, relief="sunken", anchor="w", padding=(6, 2)).grid(
-            row=3, column=0, sticky="ew")
+        footer = ttk.Frame(root, relief="sunken")
+        footer.grid(row=3, column=0, sticky="ew")
+        footer.columnconfigure(0, weight=1)
+        ttk.Label(footer, textvariable=self.status_var, anchor="w", padding=(6, 2)).grid(
+            row=0, column=0, sticky="ew")
+        self.time_var = tk.StringVar()
+        ttk.Label(footer, textvariable=self.time_var, anchor="e", width=11).grid(
+            row=0, column=1, sticky="e")
+        self.progress = ttk.Progressbar(footer, orient="horizontal", length=180,
+                                        mode="determinate", maximum=1000)
+        self.progress.grid(row=0, column=2, sticky="e", padx=(4, 8), pady=2)
 
     # ------------------------------------------------------- thread-safety
     def post(self, fn):
@@ -259,6 +269,23 @@ class App:
         except queue.Empty:
             pass
         self.root.after(20, self._poll_queue)
+
+    @staticmethod
+    def _fmt_time(seconds):
+        seconds = int(seconds)
+        return f"{seconds // 60}:{seconds % 60:02d}"
+
+    def _update_progress(self):
+        """Atualiza a barra de progresso do rodapé com o som que está tocando."""
+        prog = self.player.progress()
+        if prog is None:
+            self.progress["value"] = 0
+            self.time_var.set("")
+        else:
+            elapsed, total = prog
+            self.progress["value"] = 1000 * elapsed / total if total else 0
+            self.time_var.set(f"{self._fmt_time(elapsed)} / {self._fmt_time(total)}")
+        self.root.after(100, self._update_progress)
 
     def set_status(self, msg):
         self.post(lambda: self.status_var.set(msg))

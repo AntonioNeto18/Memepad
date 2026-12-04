@@ -129,6 +129,7 @@ class Player:
         self._cache = {}
         self._last_action = float("-inf")
         self._stop_gen = 0
+        self._current = None  # (pos, total_frames, samplerate) do som atual
 
     def _prepare(self, path, device):
         info = sd.query_devices(device)
@@ -153,12 +154,12 @@ class Player:
             start = pos[0]
             chunk = data[start:start + frames]
             n = len(chunk)
+            pos[0] = start + n
             if n:
                 np.clip(chunk * volume, -1.0, 1.0, out=outdata[:n])
             if n < frames:
                 outdata[n:] = 0
                 raise sd.CallbackStop
-            pos[0] = start + frames
 
         stream = sd.OutputStream(
             device=device,
@@ -170,6 +171,7 @@ class Player:
         with self._lock:
             self._streams.append(stream)
         stream.start()
+        return pos, len(data), samplerate
 
     def play(self, path, devices, volume):
         """Toca o arquivo em todos os dispositivos da lista (índices).
@@ -190,7 +192,9 @@ class Player:
             errors = []
             for dev in devices:
                 try:
-                    self._play_on(path, dev, volume)
+                    tracked = self._play_on(path, dev, volume)
+                    if self._current is None:
+                        self._current = tracked  # acompanha o 1º dispositivo que abriu
                 except Exception as exc:  # noqa: BLE001 - mostra qualquer erro na GUI
                     try:
                         name = sd.query_devices(dev)["name"]
@@ -212,7 +216,20 @@ class Player:
         self._stop_gen += 1
         self._stop_streams()
 
+    def progress(self):
+        """Retorna (segundos_tocados, duracao_total) do som atual, ou None
+        se nada estiver tocando."""
+        cur = self._current
+        if cur is None:
+            return None
+        pos, total, samplerate = cur
+        done = pos[0]
+        if done >= total:
+            return None
+        return done / samplerate, total / samplerate
+
     def _stop_streams(self):
+        self._current = None
         with self._lock:
             streams, self._streams = self._streams, []
         for s in streams:
