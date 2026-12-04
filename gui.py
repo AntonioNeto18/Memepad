@@ -9,7 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 
 import hotkeys
 import audio
-from config import AUDIO_DIR, Config
+from config import Config
 
 NO_DEVICE = "(nenhum)"
 AUDIO_FILETYPES = [
@@ -32,7 +32,7 @@ class SoundDialog(tk.Toplevel):
         self.resizable(False, False)
 
         self.name_var = tk.StringVar(value=sound["name"] if sound else "")
-        self.file_var = tk.StringVar(value=sound["file"] if sound else "")
+        self.file_var = tk.StringVar(value=str(Config.sound_path(sound)) if sound else "")
         self.hotkey_var = tk.StringVar(value=sound["hotkey"] if sound else "")
         self.volume_var = tk.IntVar(value=round((sound["volume"] if sound else 1.0) * 100))
 
@@ -76,7 +76,7 @@ class SoundDialog(tk.Toplevel):
         if self.new_file:
             return Path(self.new_file)
         if self.sound:
-            return AUDIO_DIR / self.sound["file"]
+            return Config.sound_path(self.sound)
         return None
 
     def _browse(self):
@@ -405,7 +405,7 @@ class App:
             return
         path = Config.sound_path(sound)
         if not path.exists():
-            self.set_status(f"Arquivo não encontrado: {sound['file']}")
+            self.set_status(f"Arquivo não encontrado: {path}")
             return
         self.play_file(path, sound["volume"], sound["name"])
 
@@ -423,12 +423,12 @@ class App:
         selected = self.tree.selection()
         self.tree.delete(*self.tree.get_children())
         for s in self.config.sounds:
-            exists = Config.sound_path(s).exists()
+            path = Config.sound_path(s)
             self.tree.insert("", "end", iid=s["id"], values=(
                 s["name"],
                 s.get("hotkey") or "—",
                 f'{round(s["volume"] * 100)}%',
-                s["file"] if exists else f'{s["file"]} (não encontrado)',
+                str(path) if path.exists() else f'{path} (não encontrado)',
             ))
         if selected and self.tree.exists(selected[0]):
             self.tree.selection_set(selected[0])
@@ -479,7 +479,7 @@ class App:
         if not sound:
             return
         if not messagebox.askyesno(
-            "Remover", f'Remover "{sound["name"]}"?\nO arquivo também será apagado da pasta audios.'):
+            "Remover", f'Remover "{sound["name"]}" da lista?\nO arquivo de áudio original não será apagado.'):
             return
         self.config.remove_sound(sound["id"])
         self.refresh_list()

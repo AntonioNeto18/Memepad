@@ -1,8 +1,10 @@
-"""Persistência local: config.json e pasta audios/ (ambos fora do git)."""
+"""Persistência local: config.json (fora do git).
+
+Os áudios não são copiados: o cadastro guarda o caminho absoluto do arquivo
+escolhido e ele é tocado direto de onde estiver."""
 
 import json
 import os
-import shutil
 import sys
 import threading
 import uuid
@@ -14,7 +16,9 @@ if getattr(sys, "frozen", False):
 else:
     BASE_DIR = Path(__file__).resolve().parent
 
-AUDIO_DIR = BASE_DIR / "audios"
+# Pasta usada por versões antigas, que copiavam os áudios para cá. Só serve
+# para resolver cadastros antigos que guardavam apenas o nome do arquivo.
+LEGACY_AUDIO_DIR = BASE_DIR / "audios"
 CONFIG_FILE = BASE_DIR / "config.json"
 
 DEFAULTS = {
@@ -28,7 +32,6 @@ DEFAULTS = {
 
 class Config:
     def __init__(self):
-        AUDIO_DIR.mkdir(exist_ok=True)
         self._lock = threading.Lock()
         self.data = {k: (list(v) if isinstance(v, list) else v) for k, v in DEFAULTS.items()}
         self.load()
@@ -76,11 +79,10 @@ class Config:
         return None
 
     def add_sound(self, name, src_path, hotkey, volume):
-        dest = self._copy_into_audios(Path(src_path))
         sound = {
             "id": uuid.uuid4().hex,
             "name": name,
-            "file": dest.name,
+            "file": self._absolute(src_path),
             "hotkey": hotkey,
             "volume": volume,
         }
@@ -93,44 +95,26 @@ class Config:
         if sound is None:
             return
         if new_src:
-            old_file = sound["file"]
-            dest = self._copy_into_audios(Path(new_src))
-            sound["file"] = dest.name
-            if dest.name != old_file:
-                self._delete_if_unused(old_file)
+            sound["file"] = self._absolute(new_src)
         sound.update(name=name, hotkey=hotkey, volume=volume)
         self.save()
 
     def remove_sound(self, sound_id):
+        """Remove só o cadastro; o arquivo de áudio original não é tocado."""
         sound = self.get_sound(sound_id)
         if sound is None:
             return
         self.sounds.remove(sound)
-        self._delete_if_unused(sound["file"])
         self.save()
 
     # -------------------------------------------------------------- helpers
     @staticmethod
     def sound_path(sound):
-        return AUDIO_DIR / sound["file"]
+        path = Path(sound["file"])
+        if not path.is_absolute():
+            path = LEGACY_AUDIO_DIR / path  # cadastro antigo (só o nome do arquivo)
+        return path
 
     @staticmethod
-    def _copy_into_audios(src):
-        src = src.resolve()
-        if src.parent == AUDIO_DIR.resolve():
-            return src  # já está na pasta audios
-        dest = AUDIO_DIR / src.name
-        i = 1
-        while dest.exists():
-            dest = AUDIO_DIR / f"{src.stem}_{i}{src.suffix}"
-            i += 1
-        shutil.copy2(src, dest)
-        return dest
-
-    def _delete_if_unused(self, filename):
-        if any(s["file"] == filename for s in self.sounds):
-            return
-        try:
-            (AUDIO_DIR / filename).unlink(missing_ok=True)
-        except OSError:
-            pass
+    def _absolute(path):
+        return str(Path(path).expanduser().resolve())

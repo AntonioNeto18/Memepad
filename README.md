@@ -2,13 +2,13 @@
 
 Memepad: soundpad simples para desktop feito em Python + Tkinter.
 
-- Cadastre áudios (wav, mp3, ogg, flac, aiff) — eles são copiados para a pasta `audios/`
+- Cadastre áudios (wav, mp3, ogg, flac, aiff) — o app guarda o caminho do arquivo e toca direto de onde ele estiver (nada é copiado)
 - Associe atalhos globais (ex.: `alt+1`), que funcionam mesmo com o app minimizado
 - Volume individual por áudio (0–200%)
 - Escolha o dispositivo de saída, com um segundo dispositivo opcional ("Monitor") para você ouvir junto
 - Atalho para parar tudo (padrão `alt+0`)
 
-A pasta `audios/` e o `config.json` são locais e ficam fora do git: cada pessoa cadastra os próprios áudios.
+O `config.json` é local e fica fora do git: cada pessoa cadastra os próprios áudios.
 
 ## Como rodar
 
@@ -41,11 +41,10 @@ com reprodução em `CABLE Input`. Assim sua voz e os áudios chegam juntos no `
 soundpad/
 ├── main.py              # ponto de entrada
 ├── requirements.txt
-├── audios/              # seus áudios (criada automaticamente, ignorada pelo git)
 ├── config.json          # cadastro e preferências (criado automaticamente, ignorado pelo git)
 └── soundpad/
     ├── audio.py         # dispositivos e reprodução (sounddevice + soundfile)
-    ├── config.py        # leitura/gravação do config.json e da pasta audios
+    ├── config.py        # leitura/gravação do config.json
     ├── hotkeys.py       # atalhos globais (keyboard)
     └── gui.py           # interface Tkinter
 ```
