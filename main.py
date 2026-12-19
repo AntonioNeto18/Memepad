@@ -1,7 +1,7 @@
 import sys
 
 try:
-    from gui import main
+    from memepad.gui import main
 except ImportError as exc:
     print(f"Dependência faltando: {exc.name}")
     print("Instale com:  pip install -r requirements.txt")

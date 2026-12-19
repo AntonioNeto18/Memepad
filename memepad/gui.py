@@ -7,9 +7,9 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-import hotkeys
-import audio
-from config import Config
+from . import hotkeys
+from . import audio
+from .config import Config
 
 NO_DEVICE = "(nenhum)"
 AUDIO_FILETYPES = [
@@ -589,7 +589,8 @@ def main():
     except Exception:  # noqa: BLE001
         pass
     root = tk.Tk()
-    icon = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.ico"
+    root_dir = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+    icon = root_dir / "assets" / "icon.ico"
     if icon.exists():
         try:
             root.iconbitmap(default=str(icon))

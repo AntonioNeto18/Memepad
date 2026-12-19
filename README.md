@@ -55,12 +55,13 @@ Se mudar algum dispositivo (plugar um fone, instalar o cabo virtual), clique em 
 ```
 soundpad/
 ├── main.py              # ponto de entrada
-├── gui.py               # interface Tkinter
-├── audio.py             # dispositivos, reprodução e repasse do microfone (sounddevice + soundfile)
-├── config.py            # leitura/gravação do config.json
-├── hotkeys.py           # atalhos globais (keyboard)
+├── memepad/             # código do app
+│   ├── gui.py           # interface Tkinter
+│   ├── audio.py         # dispositivos, reprodução e repasse do microfone (sounddevice + soundfile)
+│   ├── config.py        # leitura/gravação do config.json
+│   └── hotkeys.py       # atalhos globais (keyboard)
+├── assets/              # ícones do app (icon.ico, icon.png)
 ├── Memepad.spec         # configuração do build (PyInstaller)
-├── icon.ico / icon.png  # ícone do app
 ├── requirements.txt
 └── config.json          # cadastro e preferências (criado automaticamente, ignorado pelo git)
 ```

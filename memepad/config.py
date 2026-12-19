@@ -14,7 +14,8 @@ if getattr(sys, "frozen", False):
     # Executável do PyInstaller: dados ficam ao lado do .exe
     BASE_DIR = Path(sys.executable).resolve().parent
 else:
-    BASE_DIR = Path(__file__).resolve().parent
+    # Rodando pelo código: dados ficam na raiz do projeto (fora do pacote)
+    BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Pasta usada por versões antigas, que copiavam os áudios para cá. Só serve
 # para resolver cadastros antigos que guardavam apenas o nome do arquivo.
