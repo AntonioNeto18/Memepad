@@ -256,8 +256,9 @@ class App:
         self.mic_cb.grid(row=2, column=1, sticky="ew", padx=6, pady=2)
         self.mic_cb.bind("<<ComboboxSelected>>", self._on_device_change)
 
-        ttk.Button(dev, text="Atualizar\nlista", command=lambda: self.refresh_devices(reinit=True)).grid(
-            row=0, column=2, rowspan=3, sticky="ns")
+        ttk.Button(dev, text="Atualizar lista", padding=(10, 4),
+                   command=lambda: self.refresh_devices(reinit=True)).grid(
+            row=0, column=2, rowspan=3, sticky="ns", padx=(6, 0), pady=2)
 
         list_frame = ttk.Frame(root)
         list_frame.grid(row=1, column=0, sticky="nsew", padx=8, pady=4)
